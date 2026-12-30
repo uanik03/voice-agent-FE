@@ -11,7 +11,7 @@ const CALL_LABELS: Record<CallStatus, string> = {
 
 export function App() {
   const [server, setServer] = useState<ServerStatus>("checking");
-  const { status, error, start, hangUp } = useCall();
+  const { status, error, transcript, start, hangUp } = useCall();
 
   useEffect(() => {
     fetch("/api/health")
@@ -30,6 +30,12 @@ export function App() {
         <button onClick={hangUp}>Hang up</button>
       )}
       {error && <p role="alert">{error}</p>}
+      <h2>You said</h2>
+      <div role="log">
+        {transcript.map((text, i) => (
+          <p key={i}>{text}</p>
+        ))}
+      </div>
     </main>
   );
 }

@@ -2,6 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export type CallStatus = "idle" | "connecting" | "connected";
 
+/** What the server sends over the data channel. */
+interface ServerMessage {
+  type: "transcript";
+  text: string;
+}
+
 interface ActiveCall {
   pc: RTCPeerConnection;
   audio: HTMLAudioElement;
@@ -39,6 +45,7 @@ async function sendOffer(offer: RTCSessionDescription | null): Promise<RTCSessio
 export function useCall() {
   const [status, setStatus] = useState<CallStatus>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [transcript, setTranscript] = useState<string[]>([]);
   const active = useRef<ActiveCall | null>(null);
 
   const hangUp = useCallback(() => {
@@ -64,10 +71,17 @@ export function useCall() {
     };
 
     setError(null);
+    setTranscript([]);
     setStatus("connecting");
     call.audio.autoplay = true;
     pc.ontrack = ({ track }) => {
       call.audio.srcObject = new MediaStream([track]);
+    };
+    // Created before the offer, so the offer includes it.
+    pc.createDataChannel("events").onmessage = ({ data }) => {
+      if (ended()) return;
+      const message: ServerMessage = JSON.parse(data);
+      if (message.type === "transcript") setTranscript((lines) => [...lines, message.text]);
     };
     pc.onconnectionstatechange = () => {
       if (ended()) return;
@@ -103,5 +117,5 @@ export function useCall() {
 
   useEffect(() => hangUp, [hangUp]);
 
-  return { status, error, start, hangUp };
+  return { status, error, transcript, start, hangUp };
 }
